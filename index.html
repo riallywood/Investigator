@@ -62,11 +62,20 @@
   .tsec.sub h4{font-size:.85rem;text-align:left;font-style:italic;letter-spacing:0}
   .tsec.sub{border-top:1px dotted var(--line)}
   .tsec p{font-size:.93rem;text-align:justify;margin:.45em 0}
+  #mapbtn{display:none;position:absolute;right:8px;top:8px;background:none;border:1px solid #8fa383;color:#f1e7c9;border-radius:6px;font:inherit;font-size:.78rem;padding:6px 9px;cursor:pointer}
+  #mapov{position:fixed;inset:0;background:#111;z-index:100;display:none;flex-direction:column}
+  #mapov.on{display:flex}
+  #maptop{display:flex;gap:8px;align-items:center;padding:8px;background:var(--green);padding-top:max(8px,env(safe-area-inset-top))}
+  #maptop button{background:var(--paper);border:0;border-radius:6px;font:inherit;font-size:1rem;padding:6px 12px;cursor:pointer;min-width:40px}
+  #maptop .sp{flex:1;color:#f1e7c9;font-size:.8rem;text-align:center}
+  #mapsc{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+  #mapimg{display:block;max-width:none;height:auto;user-select:none;-webkit-user-drag:none}
 </style>
 </head>
 <body>
 <header>
   <button id="back" type="button">‹ Casi</button>
+  <button id="mapbtn" type="button">🗺 Mappa</button>
   <h1 id="h-title">Sherlock Holmes</h1>
   <p id="h-sub">Consulente investigativo · casi amatoriali</p>
 </header>
@@ -178,6 +187,10 @@
   <button data-v="sol" type="button">Soluzione</button>
 </nav>
 
+<div id="mapov" aria-hidden="true">
+  <div id="maptop"><button id="map-close" type="button">✕</button><span class="sp">Londra · pizzica o usa + / −</span><button id="map-out" type="button">−</button><button id="map-in" type="button">+</button><button id="map-fit" type="button">Adatta</button></div>
+  <div id="mapsc"><img id="mapimg" alt="Mappa di Londra" draggable="false"></div>
+</div>
 <script src="caso1.js"></script>
 <script src="caso3.js"></script>
 <script src="caso4.js"></script>
@@ -453,6 +466,44 @@ $("rub-cat").addEventListener("change", function(){
 });
 
 drawHome();
+
+(function(){
+  var ov=document.getElementById("mapov"), sc=document.getElementById("mapsc"), im=document.getElementById("mapimg");
+  var W=0, fitW=0, loaded=false;
+  (function(){ var t=new Image(); t.onload=function(){ document.getElementById("mapbtn").style.display="block"; }; t.src="img/mappa_londra.jpg"; })();
+  function setW(nw,cx,cy){
+    nw=Math.max(fitW,Math.min(nw,fitW*8));
+    var r=nw/(W||nw), px=(sc.scrollLeft+cx), py=(sc.scrollTop+cy);
+    W=nw; im.style.width=W+"px";
+    sc.scrollLeft=px*r-cx; sc.scrollTop=py*r-cy;
+  }
+  function fit(){ fitW=sc.clientWidth; W=fitW; im.style.width=W+"px"; sc.scrollLeft=0; sc.scrollTop=0; }
+  function open(){
+    if(!loaded){ im.src="img/mappa_londra.jpg"; loaded=true; }
+    ov.classList.add("on"); ov.setAttribute("aria-hidden","false"); fit();
+  }
+  function close(){ ov.classList.remove("on"); ov.setAttribute("aria-hidden","true"); }
+  document.getElementById("mapbtn").addEventListener("click",open);
+  document.getElementById("map-close").addEventListener("click",close);
+  document.getElementById("map-fit").addEventListener("click",fit);
+  document.getElementById("map-in").addEventListener("click",function(){ setW(W*1.5,sc.clientWidth/2,sc.clientHeight/2); });
+  document.getElementById("map-out").addEventListener("click",function(){ setW(W/1.5,sc.clientWidth/2,sc.clientHeight/2); });
+  window.addEventListener("resize",function(){ if(ov.classList.contains("on")) fit(); });
+  var d0=0;
+  function dist(t){ var a=t[0],b=t[1]; return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); }
+  sc.addEventListener("touchstart",function(e){ if(e.touches.length===2) d0=dist(e.touches); },{passive:true});
+  sc.addEventListener("touchmove",function(e){
+    if(e.touches.length===2 && d0){
+      e.preventDefault();
+      var d=dist(e.touches), rc=sc.getBoundingClientRect();
+      var cx=(e.touches[0].clientX+e.touches[1].clientX)/2-rc.left, cy=(e.touches[0].clientY+e.touches[1].clientY)/2-rc.top;
+      setW(W*d/d0,cx,cy); d0=d;
+    }
+  },{passive:false});
+  sc.addEventListener("touchend",function(e){ if(e.touches.length<2) d0=0; },{passive:true});
+  sc.addEventListener("dblclick",function(e){ var rc=sc.getBoundingClientRect(); if(W>fitW*1.2) fit(); else setW(W*2.5,e.clientX-rc.left,e.clientY-rc.top); });
+  sc.addEventListener("wheel",function(e){ if(e.ctrlKey){ e.preventDefault(); var rc=sc.getBoundingClientRect(); setW(W*(e.deltaY<0?1.15:1/1.15),e.clientX-rc.left,e.clientY-rc.top); } },{passive:false});
+})();
 </script>
 </body>
 </html>
